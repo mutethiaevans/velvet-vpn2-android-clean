@@ -11,4 +11,4 @@ import java.util.concurrent.TimeUnit
 data class PackageItem(val id: Int, val code: String, val name: String, val priceKes: Int, val quotaBytes: Long)
 data class DeviceItem(val id: Int, val label: String, val status: String)
 class Vpn2ApiClient(private val keyStore: KeyStoreManager) {
-    private val baseUrl = BuildConfig.API_BASE_URL.trimEnd(
+    private val baseUrl = BuildConfig.API_BASE_URL.removeSuffix("/")
