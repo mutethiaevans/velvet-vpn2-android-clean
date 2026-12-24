@@ -46,6 +46,7 @@ class Vpn2TunnelManager(context: Context) {
                 }
             }
         }
+        if (out.none { it.trim().startsWith("PersistentKeepalive", ignoreCase = true) }) out.add("PersistentKeepalive = 25")
         return out.joinToString("\n")
     }
 
