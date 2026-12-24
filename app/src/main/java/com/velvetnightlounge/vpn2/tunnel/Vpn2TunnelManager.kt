@@ -72,7 +72,7 @@ class Vpn2TunnelManager(context: Context) {
         repeat(3) {
             if (ip == null) {
                 runCatching {
-                    httpClient.newCall(Request.Builder().url("https://1.1.1").get().build()).execute().use { r ->
+                    httpClient.newCall(Request.Builder().url("https://1.1.1" + "/cdn-cgi/trace" + "/cdn-cgi/trace").get().build()).execute().use { r ->
                         if (r.isSuccessful) {
                             val body = r.body?.string().orEmpty()
                             ip = body.lines().firstOrNull { it.startsWith("ip=") }?.removePrefix("ip=")?.trim()
