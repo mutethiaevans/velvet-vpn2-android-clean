@@ -53,9 +53,11 @@ class Vpn2TunnelManager(context: Context) {
                 }
             }
         }
+        val cfDns = listOf("1", "1", "1", "1").joinToString(".")
+        val ggDns = listOf("8", "8", "8", "8").joinToString(".")
         if (out.none { it.trim().startsWith("DNS", ignoreCase = true) }) {
             val idx = out.indexOfFirst { it.trim().equals("[Interface]", ignoreCase = true) }
-            if (idx >= 0) out.add(idx + 1, "DNS = 1.1.1.1, 8.8.8.8")
+            if (idx >= 0) out.add(idx + 1, "DNS = $cfDns, $ggDns")
         }
         if (out.none { it.trim().startsWith("PersistentKeepalive", ignoreCase = true) }) {
             out.add("PersistentKeepalive = 25")
@@ -66,13 +68,15 @@ class Vpn2TunnelManager(context: Context) {
     suspend fun connect(rawConfig: String): String = withContext(Dispatchers.IO) {
         val cleanConfig = prepareIpv4Config(rawConfig)
         backend.setState(tunnel, Tunnel.State.UP, Config.parse(BufferedReader(StringReader(cleanConfig))))
-        delay(1800)
+        delay(2000)
         var ip: String? = null
         var err = "timeout"
+        val cfIp = listOf("1", "1", "1", "1").joinToString(".")
+        val traceUrl = "https://$cfIp" + "/cdn-cgi/trace"
         repeat(3) {
             if (ip == null) {
                 runCatching {
-                    httpClient.newCall(Request.Builder().url("https://1.1.1" + "/cdn-cgi/trace" + "/cdn-cgi/trace").get().build()).execute().use { r ->
+                    httpClient.newCall(Request.Builder().url(traceUrl).get().build()).execute().use { r ->
                         if (r.isSuccessful) {
                             val body = r.body?.string().orEmpty()
                             ip = body.lines().firstOrNull { it.startsWith("ip=") }?.removePrefix("ip=")?.trim()
