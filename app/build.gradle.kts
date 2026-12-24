@@ -11,7 +11,7 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "2.0.0"
-        buildConfigField("String", "API_BASE_URL", "\"https://duckdns.org\"")
+        buildConfigField("String", "API_BASE_URL", "\"https://velvetnightloungevpn2.duckdns.org\"")
     }
     buildFeatures { compose = true; buildConfig = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
