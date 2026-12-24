@@ -6,7 +6,6 @@ import com.wireguard.config.Config
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.BufferedReader
@@ -21,12 +20,12 @@ class Vpn2TunnelManager(context: Context) {
         override fun getName() = "velvet_vpn2"
         override fun onStateChange(s: Tunnel.State) {}
     }
-    private val ipv4Client = OkHttpClient.Builder().dns(object : Dns {
-        override fun lookup(h: String): List<InetAddress> =
-            Dns.SYSTEM.lookup(h).filterIsInstance<Inet4Address>().ifEmpty { Dns.SYSTEM.lookup(h) }
-    }).connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).build()
+    private val httpClient = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(10, TimeUnit.SECONDS)
+        .build()
 
-    private fun sanitizeIpv4OnlyConfig(raw: String): String {
+    private fun prepareIpv4Config(raw: String): String {
         val out = mutableListOf<String>()
         var hasMtu = false
         for (line in raw.lines()) {
@@ -38,6 +37,14 @@ class Vpn2TunnelManager(context: Context) {
                 val key = trimmed.substringBefore("=").trim()
                 val vals = trimmed.substringAfter("=").split(",").map { it.trim() }.filter { !it.contains(":") }
                 if (vals.isNotEmpty()) out.add("$key = ${vals.joinToString(", ")}")
+            } else if (trimmed.startsWith("Endpoint", ignoreCase = true)) {
+                val ep = trimmed.substringAfter("=").trim()
+                val host = ep.substringBeforeLast(":")
+                val port = ep.substringAfterLast(":")
+                val ipv4 = runCatching {
+                    InetAddress.getAllByName(host).firstOrNull { it is Inet4Address }?.hostAddress
+                }.getOrNull() ?: host
+                out.add("Endpoint = $ipv4:$port")
             } else {
                 out.add(line)
                 if (trimmed.equals("[Interface]", ignoreCase = true) && !hasMtu) {
@@ -50,30 +57,36 @@ class Vpn2TunnelManager(context: Context) {
             val idx = out.indexOfFirst { it.trim().equals("[Interface]", ignoreCase = true) }
             if (idx >= 0) out.add(idx + 1, "DNS = 1.1.1.1, 8.8.8.8")
         }
-        if (out.none { it.trim().startsWith("PersistentKeepalive", ignoreCase = true) }) out.add("PersistentKeepalive = 25")
+        if (out.none { it.trim().startsWith("PersistentKeepalive", ignoreCase = true) }) {
+            out.add("PersistentKeepalive = 25")
+        }
         return out.joinToString("\n")
     }
 
     suspend fun connect(rawConfig: String): String = withContext(Dispatchers.IO) {
-        val cleanConfig = sanitizeIpv4OnlyConfig(rawConfig)
+        val cleanConfig = prepareIpv4Config(rawConfig)
         backend.setState(tunnel, Tunnel.State.UP, Config.parse(BufferedReader(StringReader(cleanConfig))))
-        delay(1500)
+        delay(1800)
         var ip: String? = null
         var err = "timeout"
-        val checkUrl = "https://" + listOf("api", "ipify", "org").joinToString(".")
         repeat(3) {
             if (ip == null) {
                 runCatching {
-                    ipv4Client.newCall(Request.Builder().url(checkUrl).get().build()).execute().use { r ->
-                        if (r.isSuccessful) ip = r.body?.string()?.trim() else err = "HTTP ${r.code}"
+                    httpClient.newCall(Request.Builder().url("https://1.1.1").get().build()).execute().use { r ->
+                        if (r.isSuccessful) {
+                            val body = r.body?.string().orEmpty()
+                            ip = body.lines().firstOrNull { it.startsWith("ip=") }?.removePrefix("ip=")?.trim()
+                        } else {
+                            err = "HTTP ${r.code}"
+                        }
                     }
                 }.onFailure { err = it.message ?: it.javaClass.simpleName }
                 if (ip == null) delay(1200)
             }
         }
-        if (ip != null) "Connected · Public IPv4: $ip" else {
+        if (!ip.isNullOrBlank()) "Connected · Public IPv4: $ip" else {
             backend.setState(tunnel, Tunnel.State.DOWN, null)
-            error("Public HTTPS failed ($err)")
+            error("Tunnel check failed ($err)")
         }
     }
 
