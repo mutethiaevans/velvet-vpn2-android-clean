@@ -39,7 +39,9 @@ fun Vpn2Screen(ks: KeyStoreManager, api: Vpn2ApiClient, tm: Vpn2TunnelManager, r
                         busy = true; status = "Activating..."
                         runCatching {
                             val pub = ks.getOrCreateKeyPair().publicKey.toBase64()
-                            val id = api.listDevices().firstOrNull { it.status != "revoked" }?.id ?: api.registerDevice("${Build.MANUFACTURER} ${Build.MODEL}".take(60), pub)
+                            val activeIds = api.listDevices().filter { it.status != "revoked" }.map { it.id }.toSet()
+                            val savedId = ks.getDeviceId()?.takeIf { it in activeIds }
+                            val id = savedId ?: api.registerDevice("${Build.MANUFACTURER} ${Build.MODEL}".take(60), pub).also { ks.saveDeviceId(it) }
                             val cfg = api.activateAndConfig(id)
                             status = "Connecting tunnel..."
                             tm.connect(cfg)
