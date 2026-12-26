@@ -60,7 +60,7 @@ class Vpn2TunnelManager(context: Context) {
             if (idx >= 0) out.add(idx + 1, "DNS = $cfDns, $ggDns")
         }
         if (out.none { it.trim().startsWith("PersistentKeepalive", ignoreCase = true) }) {
-            out.add("PersistentKeepalive = 25")
+            out.add("PersistentKeepalive = 15")
         }
         return out.joinToString("\n")
     }
