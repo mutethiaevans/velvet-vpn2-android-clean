@@ -53,7 +53,12 @@ fun Vpn2Screen(ks: KeyStoreManager, api: Vpn2ApiClient, tm: Vpn2TunnelManager, r
                             } else {
                                 api.registerDevice(label, pub).also { ks.saveDeviceId(it) }
                             }
-                            val cfg = api.activateAndConfig(id)
+                            val cfg = runCatching { api.activateAndConfig(id) }.getOrElse { err ->
+                                if ((err.message ?: "").contains("limit", ignoreCase = true)) {
+                                    api.listDevices().filter { it.status == "active" && it.id != id }.forEach { api.revokeDevice(it.id) }
+                                    api.activateAndConfig(id)
+                                } else throw err
+                            }
                             status = "Connecting tunnel..."
                             tm.connect(cfg)
                         }.onSuccess { connected = true; status = it }.onFailure { connected = false; status = "Failed: ${it.message}" }
