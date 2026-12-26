@@ -74,6 +74,14 @@ class Vpn2ApiClient(private val keyStore: KeyStoreManager) {
         post("/api/v1/devices", JSONObject().put("device_label", label).put("platform", "Android").put("public_key", pubKey)).getInt("device_id")
     }
 
+    suspend fun replaceDeviceKey(deviceId: Int, pubKey: String) = withContext(Dispatchers.IO) {
+        post("/api/v1/devices/$deviceId/replace", JSONObject().put("public_key", pubKey))
+    }
+
+    suspend fun revokeDevice(deviceId: Int) = withContext(Dispatchers.IO) {
+        post("/api/v1/devices/$deviceId/revoke", JSONObject())
+    }
+
     suspend fun activateAndConfig(deviceId: Int): String = withContext(Dispatchers.IO) {
         post("/api/v1/devices/$deviceId/activate", JSONObject())
         val tpl = get("/api/v1/devices/$deviceId/config").getString("configuration")
