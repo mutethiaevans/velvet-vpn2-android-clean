@@ -1,5 +1,9 @@
 package com.velvetnightlounge.vpn2.tunnel
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import com.velvetnightlounge.vpn2.VelvetVpnApplication
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
